@@ -14,6 +14,15 @@ export function publicResearchEvidence(input: unknown, nowMs: number) {
   const validClock = asOf && generated && Date.parse(asOf) <= Date.parse(generated) + 120000 && Date.parse(asOf) <= nowMs + 120000 && ageSeconds != null && ageSeconds >= -120
   const freshness = !validClock ? 'UNVERIFIED' : ageSeconds > 86400 ? 'STALE_RESEARCH' : 'AT_RECORDED_CUTOFF'
   const allowed = ['INSUFFICIENT_EXECUTION_SAMPLE', 'DESCRIPTIVE_DATASET', 'DATASET_READY', 'READY_FOR_REVIEW', 'UNAVAILABLE']
+  const qlib = object(row.qlib)
+  const qlibDecisions = count(qlib?.decisions)
+  const qlibVersion = typeof qlib?.version === 'string' && /^\d+\.\d+\.\d{1,4}$/.test(qlib.version) ? qlib.version : null
+  const qlibStatus = qlib?.status === 'PARITY_VERIFIED' && qlibDecisions != null && qlibDecisions > 0
+    ? 'PARITY_VERIFIED'
+    : qlib?.status === 'NO_ELIGIBLE_DECISIONS' && qlibDecisions === 0 ? 'NO_ELIGIBLE_DECISIONS' : null
+  const qlibAudit = qlib?.engine === 'QLIB' && qlib.model_trained === false && qlibVersion && qlibStatus
+    ? { version: qlibVersion, status: qlibStatus, decisions: qlibDecisions, model_trained: false }
+    : null
   const coverage = object(row.feature_coverage)
   const features: Record<string, {known: number | null; total: number | null}> = {}
   for (const name of ['atr', 'spread_atr_ratio', 'entry_distance_atr', 'htf_context']) {
@@ -33,5 +42,6 @@ export function publicResearchEvidence(input: unknown, nowMs: number) {
     source_candidate_active: row.source_candidate_active === true,
     execution_authority: 'NONE', refresh_mode: 'ON_DEMAND_DATASET',
     profitability_validated: false,
+    ...(qlibAudit ? { qlib: qlibAudit } : {}),
   }
 }

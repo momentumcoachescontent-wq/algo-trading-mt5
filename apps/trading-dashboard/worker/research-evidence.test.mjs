@@ -22,3 +22,12 @@ test('missing and invalid coverage stays unknown, never inventing a complete sam
  const s=sample();s.linked_closed_trades=-1;s.decision_count='12';s.feature_coverage.atr={known:13,total:12}
  const row=publicResearchEvidence(s,now);assert.equal(row.linked_closed_trades,null);assert.equal(row.decision_count,null);assert.equal(row.feature_coverage.atr.known,null)
 })
+
+test('Qlib parity exposes only bounded audit metadata and rejects model claims', () => {
+  const qlib = { engine: 'QLIB', version: '0.9.7', status: 'PARITY_VERIFIED', decisions: 8, model_trained: false, predictions: ['private'] }
+  assert.deepEqual(publicResearchEvidence({ ...sample(), qlib }, now).qlib, {
+    version: '0.9.7', status: 'PARITY_VERIFIED', decisions: 8, model_trained: false,
+  })
+  assert.equal(publicResearchEvidence({ ...sample(), qlib: { ...qlib, model_trained: true } }, now).qlib, undefined)
+  assert.equal(publicResearchEvidence({ ...sample(), qlib: { ...qlib, decisions: 0 } }, now).qlib, undefined)
+})
